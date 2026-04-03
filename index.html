@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TEDxMind Map | Visualizing Ideas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap');
+        
+        :root {
+            --ted-red: #eb0028;
+            --dark-bg: #0a0a0a;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--dark-bg);
+            color: #ffffff;
+            font-family: 'Space Grotesk', sans-serif;
+            overflow-x: hidden;
+            cursor: crosshair;
+        }
+
+        canvas#bg-3d {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+        }
+
+        .ted-font { font-family: 'Bebas Neue', cursive; }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1.5rem;
+        }
+
+        .node-label {
+            position: absolute;
+            pointer-events: none;
+            font-size: 10px;
+            color: var(--ted-red);
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        #mindmap-container {
+            width: 100%;
+            height: 600px;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid rgba(235, 0, 40, 0.2);
+            border-radius: 2rem;
+            position: relative;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-3d"></canvas>
+
+    <nav class="fixed top-0 w-full p-8 z-50 flex justify-between items-center mix-blend-difference">
+        <div class="ted-font text-3xl tracking-wide text-white">TEDx<span class="text-red-600">MindMap</span></div>
+        <div class="hidden md:flex gap-10 text-xs uppercase tracking-[0.3em] font-bold">
+            <a href="#theory" class="hover:text-red-500">The Philosophy</a>
+            <a href="#simulation" class="hover:text-red-500">Interactive Map</a>
+        </div>
+    </nav>
+
+    <section class="h-screen flex flex-col justify-center items-center text-center px-6">
+        <div class="reveal">
+            <h1 class="ted-font text-7xl md:text-9xl mb-4 leading-none">
+                IDEAS WORTH <br> <span class="text-red-600">MAPPING</span>
+            </h1>
+            <p class="text-lg md:text-2xl opacity-40 max-w-2xl mx-auto font-light leading-relaxed">
+                A non-linear journey through the cross-disciplinary threads of human curiosity.
+            </p>
+        </div>
+        <div class="mt-12 animate-bounce opacity-20">
+            <svg class="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 14l-7 7m0 0l-7-7m7 7V3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </div>
+    </section>
+
+    <section id="theory" class="py-20 px-6 md:px-20 max-w-6xl mx-auto grid md:grid-cols-2 gap-12">
+        <div class="glass p-10 scroll-reveal">
+            <h2 class="ted-font text-4xl mb-6 text-red-600">The Network of Thought</h2>
+            <p class="opacity-70 leading-relaxed mb-6">
+                Mind mapping for TEDx isn't just about organizing a talk; it's about <strong>Syntopy</strong>—the art of reading and connecting diverse ideas across time and disciplines. 
+            </p>
+            <div class="space-y-4">
+                <div class="flex items-center gap-4 text-sm font-bold border-l-2 border-red-600 pl-4">
+                    <span>RADIAL THINKING</span>
+                </div>
+                <p class="text-xs opacity-50 pl-4">Breaking the hierarchy of linear notes to allow associations to flourish.</p>
+            </div>
+        </div>
+        <div class="space-y-6">
+            <div class="glass p-8 scroll-reveal">
+                <h3 class="font-bold text-xl mb-2">Concept Collision</h3>
+                <p class="text-sm opacity-50">Visualizing where "Science" meets "Poetry" creates the spark for high-impact narratives.</p>
+            </div>
+            <div class="glass p-8 scroll-reveal">
+                <h3 class="font-bold text-xl mb-2">Memory Anchoring</h3>
+                <p class="text-sm opacity-50">Using spatial recognition to map complex arguments for seamless public speaking.</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="simulation" class="py-20 px-6 md:px-20 max-w-7xl mx-auto">
+        <div class="text-center mb-12">
+            <h2 class="ted-font text-5xl mb-4">LIVE <span class="text-red-600">INTERACTIVE</span> SIMULATION</h2>
+            <p class="opacity-50">Drag nodes to explore the connections. Double-click to spawn new ideas.</p>
+        </div>
+        
+        <div id="mindmap-container">
+            <canvas id="simulation-canvas"></canvas>
+        </div>
+
+        <div class="mt-8 flex justify-center gap-4">
+            <button id="reset-sim" class="glass px-8 py-3 text-xs uppercase tracking-widest font-bold hover:bg-red-600/20 transition">Reset Universe</button>
+        </div>
+    </section>
+
+    <footer class="py-20 text-center opacity-20 text-xs tracking-[0.5em] uppercase">
+        Ideas Worth Spreading &copy; 2026
+    </footer>
+
+    <script>
+        // --- 1. THREE.JS: THE NEURAL BACKGROUND ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('bg-3d'), alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        // Particle Geometry
+        const particlesGeometry = new THREE.BufferGeometry();
+        const count = 4000;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+
+        for (let i = 0; i < count * 3; i++) {
+            positions[i] = (Math.random() - 0.5) * 15;
+            colors[i] = i % 3 === 0 ? 0.92 : 0.2; // Red accents
+        }
+
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        particlesGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const particlesMaterial = new THREE.PointsMaterial({
+            size: 0.02,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.4,
+            blending: THREE.AdditiveBlending
+        });
+
+        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particlesMesh);
+
+        camera.position.z = 5;
+
+        // Interaction state
+        let mouseX = 0, mouseY = 0;
+        document.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX / window.innerWidth - 0.5);
+            mouseY = (e.clientY / window.innerHeight - 0.5);
+        });
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            
+            // Floating rotation
+            particlesMesh.rotation.y += 0.0005;
+            particlesMesh.rotation.x += 0.0002;
+
+            // Parallax movement based on mouse
+            const targetX = mouseX * 2;
+            const targetY = -mouseY * 2;
+            particlesMesh.position.x += (targetX - particlesMesh.position.x) * 0.05;
+            particlesMesh.position.y += (targetY - particlesMesh.position.y) * 0.05;
+
+            renderer.render(scene, camera);
+        }
+        animate3D();
+
+        // --- 2. THE SIMULATION: FORCE-DIRECTED MIND MAP ---
+        const simCanvas = document.getElementById('simulation-canvas');
+        const simCtx = simCanvas.getContext('2d');
+        const container = document.getElementById('mindmap-container');
+        
+        let width, height;
+        function resizeSim() {
+            width = simCanvas.width = container.offsetWidth;
+            height = simCanvas.height = container.offsetHeight;
+        }
+        window.addEventListener('resize', resizeSim);
+        resizeSim();
+
+        let nodes = [
+            { x: width/2, y: height/2, label: "TEDx CORE", vx: 0, vy: 0, r: 40, color: '#eb0028' },
+            { x: width/2+100, y: height/2, label: "SCIENCE", vx: 0, vy: 0, r: 25, color: '#fff' },
+            { x: width/2-100, y: height/2, label: "DESIGN", vx: 0, vy: 0, r: 25, color: '#fff' },
+            { x: width/2, y: height/2+100, label: "HUMANITY", vx: 0, vy: 0, r: 25, color: '#fff' },
+            { x: width/2, y: height/2-100, label: "TECH", vx: 0, vy: 0, r: 25, color: '#fff' }
+        ];
+
+        let links = [
+            { source: 0, target: 1 }, { source: 0, target: 2 },
+            { source: 0, target: 3 }, { source: 0, target: 4 }
+        ];
+
+        function updateSimulation() {
+            // Apply Forces
+            for (let i = 0; i < nodes.length; i++) {
+                let n1 = nodes[i];
+                
+                // Repulsion between nodes
+                for (let j = i + 1; j < nodes.length; j++) {
+                    let n2 = nodes[j];
+                    let dx = n2.x - n1.x;
+                    let dy = n2.y - n1.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < 150) {
+                        let force = (150 - dist) * 0.01;
+                        n1.vx -= dx * force;
+                        n1.vy -= dy * force;
+                        n2.vx += dx * force;
+                        n2.vy += dy * force;
+                    }
+                }
+
+                // Friction
+                n1.vx *= 0.9;
+                n1.vy *= 0.9;
+                n1.x += n1.vx;
+                n1.y += n1.vy;
+
+                // Wall bounce
+                if (n1.x < 50 || n1.x > width - 50) n1.vx *= -1;
+                if (n1.y < 50 || n1.y > height - 50) n1.vy *= -1;
+            }
+
+            // Spring forces for links
+            links.forEach(l => {
+                let s = nodes[l.source];
+                let t = nodes[l.target];
+                let dx = t.x - s.x;
+                let dy = t.y - s.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                let force = (dist - 120) * 0.02;
+                let fx = (dx / dist) * force;
+                let fy = (dy / dist) * force;
+                s.vx += fx; s.vy += fy;
+                t.vx -= fx; t.vy -= fy;
+            });
+
+            // Draw
+            simCtx.clearRect(0, 0, width, height);
+            
+            // Draw Links
+            simCtx.strokeStyle = 'rgba(235, 0, 40, 0.2)';
+            simCtx.lineWidth = 1;
+            links.forEach(l => {
+                simCtx.beginPath();
+                simCtx.moveTo(nodes[l.source].x, nodes[l.source].y);
+                simCtx.lineTo(nodes[l.target].x, nodes[l.target].y);
+                simCtx.stroke();
+            });
+
+            // Draw Nodes
+            nodes.forEach(n => {
+                simCtx.beginPath();
+                simCtx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+                simCtx.fillStyle = n.color;
+                simCtx.fill();
+                
+                simCtx.fillStyle = n.color === '#fff' ? '#000' : '#fff';
+                simCtx.font = 'bold 10px Space Grotesk';
+                simCtx.textAlign = 'center';
+                simCtx.fillText(n.label, n.x, n.y + 4);
+            });
+
+            requestAnimationFrame(updateSimulation);
+        }
+        updateSimulation();
+
+        // Interaction
+        simCanvas.addEventListener('dblclick', (e) => {
+            const rect = simCanvas.getBoundingClientRect();
+            nodes.push({
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top,
+                vx: 0, vy: 0, r: 20,
+                label: "NEW IDEA",
+                color: '#fff'
+            });
+            links.push({ source: 0, target: nodes.length - 1 });
+        });
+
+        document.getElementById('reset-sim').onclick = () => {
+            nodes = nodes.slice(0, 5);
+            links = links.slice(0, 4);
+        };
+
+        // --- 3. GSAP REVEALS ---
+        gsap.registerPlugin(ScrollTrigger);
+
+        gsap.from(".reveal", {
+            y: 100,
+            opacity: 0,
+            duration: 1.5,
+            ease: "power4.out"
+        });
+
+        gsap.utils.toArray(".scroll-reveal").forEach(el => {
+            gsap.from(el, {
+                scrollTrigger: {
+                    trigger: el,
+                    start: "top 90%",
+                    toggleActions: "play none none reverse"
+                },
+                y: 50,
+                opacity: 0,
+                duration: 1,
+                ease: "power2.out"
+            });
+        });
+
+    </script>
+</body>
+</html>
